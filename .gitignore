@@ -1,0 +1,10 @@
+node_modules/
+temp/
+uploads/
+projects/
+*.log
+*.aux
+*.pdf
+*.out
+*.toc
+.env

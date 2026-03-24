@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LaTeX Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-darkest: #1a1d21; --bg-dark: #21252b; --bg-mid: #282c34;
+  --bg-panel: #2c313a; --bg-hover: #323842; --bg-active: #3a4049;
+  --border: #3e4451; --text-primary: #abb2bf; --text-bright: #dde1e7; --text-dim: #636d83;
+  --green: #4ec9b0; --blue: #61afef; --orange: #e5c07b;
+  --red: #e06c75; --purple: #c678dd; --yellow: #e5c07b; --str: #98c379;
+  --sidebar-w: 210px; --toolbar-h: 42px; --topbar-h: 38px;
+}
+body { font-family:'DM Sans',sans-serif; background:var(--bg-darkest); color:var(--text-primary); height:100vh; overflow:hidden; display:flex; flex-direction:column; font-size:13px; }
+
+/* TOPBAR */
+.topbar { height:var(--topbar-h); background:var(--bg-dark); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:2px; padding:0 8px; flex-shrink:0; }
+.logo { font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:700; color:var(--green); margin-right:10px; letter-spacing:-0.5px; }
+.logo span { color:var(--text-dim); }
+.tb-btn { background:none; border:none; color:var(--text-dim); cursor:pointer; padding:4px 8px; border-radius:4px; font-size:12px; font-family:'DM Sans',sans-serif; transition:all .15s; }
+.tb-btn:hover { color:var(--text-bright); background:var(--bg-hover); }
+.tb-sep { width:1px; height:18px; background:var(--border); margin:0 4px; }
+.file-tab { background:var(--bg-mid); border:1px solid var(--border); border-bottom:none; color:var(--text-bright); padding:5px 14px; border-radius:5px 5px 0 0; font-size:12px; font-family:'JetBrains Mono',monospace; cursor:pointer; display:flex; align-items:center; gap:6px; }
+.topbar-spacer { flex:1; }
+.project-name-display { font-size:12px; color:var(--text-dim); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+.project-name-display:hover { color:var(--text-bright); }
+
+/* TOOLBAR */
+.editor-toolbar { height:var(--toolbar-h); background:var(--bg-panel); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:1px; padding:0 10px; flex-shrink:0; }
+.tool-tab { background:none; border:none; color:var(--text-dim); padding:6px 14px; font-size:12px; font-family:'DM Sans',sans-serif; font-weight:500; cursor:pointer; border-radius:4px; transition:all .15s; }
+.tool-tab.active { color:var(--blue); background:var(--bg-active); }
+.tool-tab:hover:not(.active) { color:var(--text-bright); background:var(--bg-hover); }
+.tdiv { width:1px; height:20px; background:var(--border); margin:0 6px; }
+.t-btn { background:none; border:none; color:var(--text-dim); width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:4px; cursor:pointer; font-size:13px; transition:all .15s; }
+.t-btn:hover { color:var(--text-bright); background:var(--bg-hover); }
+.t-btn.bold { font-weight:700; font-family:serif; }
+.t-btn.ital { font-style:italic; font-family:serif; }
+.fmt-sel { background:var(--bg-mid); border:1px solid var(--border); color:var(--text-primary); padding:3px 8px; border-radius:4px; font-size:12px; outline:none; cursor:pointer; }
+.toolbar-spacer { flex:1; }
+.save-indicator { font-size:11px; color:var(--text-dim); padding:3px 8px; }
+.save-indicator.saved { color:var(--green); }
+.save-indicator.unsaved { color:var(--orange); }
+.recompile-wrap { display:flex; }
+.recompile-btn { background:var(--green); border:none; color:#1a1d21; padding:5px 14px; font-size:12px; font-weight:700; cursor:pointer; border-radius:4px 0 0 4px; transition:background .15s; }
+.recompile-btn:hover { background:#3db89e; }
+.recompile-btn:disabled { background:#2a6b5e; color:#555; cursor:not-allowed; }
+.recompile-arrow { background:#3aaa90; border:none; color:#1a1d21; padding:5px 7px; border-radius:0 4px 4px 0; cursor:pointer; font-size:10px; border-left:1px solid #2d9e84; }
+.icon-btn { background:none; border:none; color:var(--text-dim); padding:4px 7px; border-radius:4px; cursor:pointer; font-size:14px; transition:all .15s; }
+.icon-btn:hover { color:var(--text-bright); background:var(--bg-hover); }
+
+/* MAIN */
+.main { display:flex; flex:1; overflow:hidden; }
+
+/* SIDEBAR */
+.sidebar { width:var(--sidebar-w); background:var(--bg-dark); border-right:1px solid var(--border); display:flex; flex-direction:column; flex-shrink:0; overflow:hidden; }
+.sb-header { padding:10px 12px 6px; display:flex; align-items:center; justify-content:space-between; }
+.sb-title { font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.8px; }
+.sb-actions { display:flex; gap:2px; }
+.s-btn { background:none; border:none; color:var(--text-dim); width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:3px; cursor:pointer; font-size:13px; transition:all .15s; }
+.s-btn:hover { color:var(--text-bright); background:var(--bg-hover); }
+.file-item { display:flex; align-items:center; gap:8px; padding:6px 14px; cursor:pointer; border-left:2px solid transparent; transition:all .15s; font-size:13px; color:var(--text-primary); }
+.file-item.active { background:var(--bg-active); border-left-color:var(--blue); color:var(--text-bright); }
+.file-item:hover:not(.active) { background:var(--bg-hover); }
+.file-dot { width:6px; height:6px; border-radius:50%; background:var(--blue); flex-shrink:0; }
+.file-del { margin-left:auto; opacity:0; font-size:12px; color:var(--red); cursor:pointer; }
+.file-item:hover .file-del { opacity:1; }
+.outline-sec { border-top:1px solid var(--border); margin-top:8px; }
+.outline-hdr { padding:8px 12px 4px; font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.8px; }
+.outline-item { padding:5px 20px; font-size:12px; color:var(--text-primary); cursor:pointer; border-left:2px solid transparent; }
+.outline-item:hover { color:var(--text-bright); background:var(--bg-hover); border-left-color:var(--green); }
+.sidebar-footer { margin-top:auto; padding:8px 12px; border-top:1px solid var(--border); }
+.project-select { width:100%; background:var(--bg-mid); border:1px solid var(--border); color:var(--text-primary); padding:4px 6px; border-radius:4px; font-size:11px; outline:none; cursor:pointer; }
+
+/* EDITOR */
+.editor-panel { flex:1; background:var(--bg-mid); display:flex; flex-direction:column; overflow:hidden; position:relative; min-width:0; }
+.editor-area { flex:1; overflow:auto; position:relative; }
+textarea#code { position:absolute; top:0; left:0; width:100%; height:100%; background:transparent; border:none; outline:none; resize:none; color:transparent; caret-color:var(--blue); font-family:'JetBrains Mono',monospace; font-size:13.5px; line-height:22px; padding:20px 20px 20px 58px; z-index:2; white-space:pre; overflow-wrap:normal; overflow-x:auto; }
+.highlight-layer { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; font-family:'JetBrains Mono',monospace; font-size:13.5px; line-height:22px; padding:20px 20px 20px 58px; z-index:1; white-space:pre; overflow:hidden; }
+.line-numbers { position:absolute; top:0; left:0; width:50px; height:100%; pointer-events:none; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:22px; padding-top:20px; color:var(--text-dim); text-align:right; padding-right:14px; z-index:3; background:var(--bg-mid); border-right:1px solid var(--border); user-select:none; }
+
+/* CONSOLE */
+.console-panel { height:140px; background:#1a1d21; border-top:1px solid var(--border); display:flex; flex-direction:column; flex-shrink:0; }
+.console-header { display:flex; align-items:center; padding:4px 12px; border-bottom:1px solid var(--border); gap:8px; flex-shrink:0; }
+.console-title { font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.8px; }
+.console-status { font-size:11px; padding:2px 8px; border-radius:3px; font-weight:600; }
+.console-status.compiling { background:#2d4a3e; color:var(--green); }
+.console-status.success   { background:#2d4a3e; color:var(--green); }
+.console-status.error     { background:#4a2d2d; color:var(--red); }
+.console-status.idle      { background:var(--bg-panel); color:var(--text-dim); }
+.console-clear { margin-left:auto; background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:11px; }
+.console-clear:hover { color:var(--text-bright); }
+.console-body { flex:1; overflow-y:auto; padding:6px 14px; font-family:'JetBrains Mono',monospace; font-size:11.5px; line-height:18px; }
+.log-line { white-space:pre-wrap; word-break:break-all; }
+.log-line.stdout { color:#abb2bf; }
+.log-line.stderr { color:var(--red); }
+.log-line.info   { color:var(--blue); }
+.log-line.error  { color:var(--red); font-weight:600; }
+
+/* PREVIEW */
+.preview-panel { width:44%; background:#e8e8e3; border-left:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; flex-shrink:0; }
+.preview-toolbar { height:var(--toolbar-h); background:var(--bg-panel); border-bottom:1px solid var(--border); display:flex; align-items:center; padding:0 12px; gap:6px; flex-shrink:0; }
+.preview-toolbar .toolbar-spacer { flex:1; }
+.page-info { font-size:11px; color:var(--text-dim); font-family:'JetBrains Mono',monospace; }
+.preview-body { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:20px; }
+.pdf-frame { width:100%; height:100%; border:none; background:white; box-shadow:0 4px 24px rgba(0,0,0,.3); border-radius:2px; }
+.pdf-placeholder { background:white; max-width:520px; width:100%; min-height:680px; box-shadow:0 4px 24px rgba(0,0,0,.25); padding:72px 80px 80px; font-family:Georgia,serif; color:#111; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+.pdf-placeholder .ph-icon { font-size:48px; opacity:.3; }
+.pdf-placeholder .ph-text { font-size:14px; color:#666; text-align:center; line-height:1.5; }
+.pdf-placeholder .ph-hint { font-size:12px; color:#999; font-family:'JetBrains Mono',monospace; }
+
+/* STATUS BAR */
+.statusbar { height:22px; background:var(--bg-darkest); border-top:1px solid var(--border); display:flex; align-items:center; padding:0 14px; gap:16px; flex-shrink:0; }
+.st-item { font-size:11px; color:var(--text-dim); font-family:'JetBrains Mono',monospace; display:flex; align-items:center; gap:4px; }
+.st-dot { width:6px; height:6px; border-radius:50%; background:var(--green); }
+.st-dot.connecting { background:var(--orange); }
+.st-dot.error { background:var(--red); }
+.st-spacer { flex:1; }
+
+/* Syntax colors */
+.s-cmd { color:#61afef; } .s-kw { color:#c678dd; } .s-arg { color:#e5c07b; }
+.s-cmt { color:#5c6370; font-style:italic; } .s-str { color:#98c379; }
+
+/* Modal */
+.modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:100; display:flex; align-items:center; justify-content:center; }
+.modal-backdrop.hidden { display:none; }
+.modal { background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; padding:24px; width:360px; }
+.modal h3 { font-size:15px; color:var(--text-bright); margin-bottom:16px; }
+.modal input { width:100%; background:var(--bg-mid); border:1px solid var(--border); color:var(--text-bright); padding:8px 12px; border-radius:4px; font-size:13px; outline:none; margin-bottom:16px; }
+.modal input:focus { border-color:var(--blue); }
+.modal-btns { display:flex; gap:8px; justify-content:flex-end; }
+.modal-btns button { padding:7px 18px; border-radius:4px; border:none; font-size:13px; cursor:pointer; font-family:'DM Sans',sans-serif; }
+.btn-primary { background:var(--blue); color:#1a1d21; font-weight:600; }
+.btn-primary:hover { background:#4da0e0; }
+.btn-cancel { background:var(--bg-hover); color:var(--text-primary); }
+.btn-cancel:hover { background:var(--bg-active); }
+
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background:var(--text-dim); }
+</style>
+</head>
+<body>
+
+<!-- NEW PROJECT MODAL -->
+<div class="modal-backdrop" id="newProjectModal">
+  <div class="modal">
+    <h3>New Project</h3>
+    <input type="text" id="newProjectName" placeholder="Project name…" value="My LaTeX Document"/>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeNewProjectModal()">Cancel</button>
+      <button class="btn-primary" onclick="createNewProject()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <span class="logo">∂<span>/</span>tex</span>
+  <button class="tb-btn" onclick="openNewProjectModal()">📄 New</button>
+  <div class="tb-sep"></div>
+  <div class="file-tab" id="activeFileTab">📄 main.tex</div>
+  <div class="topbar-spacer"></div>
+  <span class="project-name-display" id="projectNameDisplay" onclick="openRenameModal()">Loading…</span>
+</div>
+
+<!-- EDITOR TOOLBAR -->
+<div class="editor-toolbar">
+  <button class="tool-tab active">Code Editor</button>
+  <div class="tdiv"></div>
+  <button class="t-btn" title="Undo" onclick="execCmd('undo')">↩</button>
+  <button class="t-btn" title="Redo" onclick="execCmd('redo')">↪</button>
+  <div class="tdiv"></div>
+  <select class="fmt-sel" onchange="insertFormatting(this)">
+    <option value="">Insert…</option>
+    <option value="section">\\section{}</option>
+    <option value="subsection">\\subsection{}</option>
+    <option value="subsubsection">\\subsubsection{}</option>
+    <option value="emph">\\emph{}</option>
+    <option value="textbf">\\textbf{}</option>
+    <option value="textit">\\textit{}</option>
+    <option value="begin_itemize">itemize list</option>
+    <option value="begin_enumerate">enumerate list</option>
+    <option value="figure">figure</option>
+    <option value="equation">equation</option>
+    <option value="table">table</option>
+  </select>
+  <div class="tdiv"></div>
+  <button class="t-btn bold" title="Bold" onclick="wrapSelection('\\textbf{','}')">B</button>
+  <button class="t-btn ital" title="Italic" onclick="wrapSelection('\\textit{','}')">I</button>
+  <button class="t-btn" title="Underline" onclick="wrapSelection('\\underline{','}')">U̲</button>
+  <button class="t-btn" title="Math inline" onclick="wrapSelection('$','$')">∑</button>
+  <button class="t-btn" title="Comment" onclick="toggleComment()">✎</button>
+  <div class="toolbar-spacer"></div>
+  <span class="save-indicator" id="saveIndicator">saved</span>
+  <button class="icon-btn" title="Download .tex" onclick="downloadTex()">⬇ .tex</button>
+  <button class="icon-btn" title="Download PDF" onclick="downloadPdf()">⬇ PDF</button>
+  <button class="icon-btn" title="Download ZIP" onclick="downloadZip()">⬇ ZIP</button>
+  <div class="recompile-wrap">
+    <button class="recompile-btn" id="recompileBtn" onclick="compile()">Recompile</button>
+    <button class="recompile-arrow" title="Auto-compile options">▾</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-header">
+      <span class="sb-title">Files</span>
+      <div class="sb-actions">
+        <button class="s-btn" title="New file" onclick="promptNewFile()">+</button>
+        <button class="s-btn" title="Upload file" onclick="triggerUpload()">↑</button>
+      </div>
+    </div>
+    <div id="fileList"></div>
+    <div class="outline-sec">
+      <div class="outline-hdr">Outline</div>
+      <div id="outlineList"></div>
+    </div>
+    <div class="sidebar-footer">
+      <select class="project-select" id="projectSelect" onchange="switchProject(this.value)"></select>
+    </div>
+  </div>
+
+  <!-- EDITOR -->
+  <div class="editor-panel">
+    <div class="editor-area" id="editorArea">
+      <div class="line-numbers" id="lineNumbers"></div>
+      <div class="highlight-layer" id="highlightLayer"></div>
+      <textarea id="code" spellcheck="false" autocorrect="off" autocapitalize="off"
+        oninput="onEditorInput()"
+        onscroll="syncScroll()"
+        onkeydown="onKeyDown(event)"
+        onclick="updateCursorPos()"
+        onkeyup="updateCursorPos()"
+      ></textarea>
+    </div>
+    <!-- CONSOLE -->
+    <div class="console-panel">
+      <div class="console-header">
+        <span class="console-title">Console</span>
+        <span class="console-status idle" id="consoleStatus">Idle</span>
+        <button class="console-clear" onclick="clearConsole()">Clear</button>
+      </div>
+      <div class="console-body" id="consoleBody"></div>
+    </div>
+  </div>
+
+  <!-- PREVIEW -->
+  <div class="preview-panel">
+    <div class="preview-toolbar">
+      <button class="icon-btn" title="Zoom out" onclick="zoomPdf(-10)">⊖</button>
+      <button class="icon-btn" title="Zoom in"  onclick="zoomPdf(+10)">⊕</button>
+      <span class="page-info" id="zoomLabel">100%</span>
+      <div class="toolbar-spacer"></div>
+      <button class="icon-btn" title="Open PDF in new tab" onclick="openPdfTab()">↗</button>
+    </div>
+    <div class="preview-body" id="previewBody">
+      <div class="pdf-placeholder" id="pdfPlaceholder">
+        <div class="ph-icon">📄</div>
+        <div class="ph-text">No PDF yet.<br>Click <strong>Recompile</strong> to compile your document.</div>
+        <div class="ph-hint">Requires pdflatex on the server</div>
+      </div>
+      <iframe class="pdf-frame hidden" id="pdfFrame" title="PDF Preview"></iframe>
+    </div>
+  </div>
+
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <div class="st-item"><span class="st-dot" id="wsDot"></span> <span id="wsStatus">Connecting…</span></div>
+  <div class="st-item" id="cursorPos">Ln 1, Col 1</div>
+  <div class="st-item">LaTeX</div>
+  <div class="st-spacer"></div>
+  <div class="st-item">pdfLaTeX</div>
+  <div class="st-item">UTF-8</div>
+</div>
+
+<!-- hidden file input for upload -->
+<input type="file" id="uploadInput" style="display:none" multiple accept=".tex,.bib,.cls,.sty,.png,.jpg,.jpeg,.gif,.pdf,.eps,.svg" onchange="uploadFiles(this.files)"/>
+
+<!-- RENAME PROJECT MODAL -->
+<div class="modal-backdrop hidden" id="renameModal">
+  <div class="modal">
+    <h3>Rename Project</h3>
+    <input type="text" id="renameInput" placeholder="Project name…"/>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="document.getElementById('renameModal').classList.add('hidden')">Cancel</button>
+      <button class="btn-primary" onclick="renameProject()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// Config — auto-detects same host
+// ─────────────────────────────────────────────────────────────────────────────
+const API   = '';   // same origin
+const WS_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────────────────────────────────────
+let currentProject = null;
+let currentFile    = 'main.tex';
+let saveTimer      = null;
+let ws             = null;
+let pdfZoom        = 100;
+let currentPdfUrl  = null;
+let isCompiling    = false;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  await loadProjects();
+  connectWS();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Projects
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadProjects() {
+  const res  = await fetch(`${API}/api/projects`);
+  const data = await res.json();
+  const projects = data.projects || [];
+
+  const sel = document.getElementById('projectSelect');
+  sel.innerHTML = '';
+
+  if (projects.length === 0) {
+    // Auto-create default project on first run
+    const created = await fetch(`${API}/api/projects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'My LaTeX Document' })
+    }).then(r => r.json());
+    projects.push(created.project);
+  }
+
+  projects.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.projectId;
+    opt.textContent = p.name;
+    sel.appendChild(opt);
+  });
+
+  // Load first (most recent) project
+  await switchProject(projects[0].projectId);
+}
+
+async function switchProject(projectId) {
+  currentProject = projectId;
+  document.getElementById('projectSelect').value = projectId;
+
+  const res     = await fetch(`${API}/api/projects/${projectId}`);
+  const { project } = await res.json();
+  document.getElementById('projectNameDisplay').textContent = project.name;
+  document.title = `${project.name} — LaTeX Editor`;
+
+  currentFile = project.mainFile || 'main.tex';
+  await loadFileList();
+  await loadFile(currentFile);
+  subscribeWS(projectId);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Files
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadFileList() {
+  const res   = await fetch(`${API}/api/files/${currentProject}`);
+  const data  = await res.json();
+  const files = (data.files || []).filter(f => f.name !== 'output.pdf');
+
+  const list = document.getElementById('fileList');
+  list.innerHTML = '';
+
+  files.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'file-item' + (f.name === currentFile ? ' active' : '');
+    div.innerHTML = `<span class="file-dot" style="background:${f.isText ? 'var(--blue)' : 'var(--orange)'}"></span>
+      <span style="flex:1">${f.name}</span>
+      <span class="file-del" onclick="deleteFile(event,'${f.name}')">✕</span>`;
+    div.onclick = (e) => { if (!e.target.classList.contains('file-del')) loadFile(f.name); };
+    list.appendChild(div);
+  });
+
+  updateOutline();
+}
+
+async function loadFile(filename) {
+  currentFile = filename;
+  document.getElementById('activeFileTab').textContent = `📄 ${filename}`;
+
+  const res  = await fetch(`${API}/api/files/${currentProject}/${filename}`);
+  if (!res.ok) return;
+  const data = await res.json();
+
+  const ta = document.getElementById('code');
+  ta.value = data.content || '';
+  onEditorInput();
+  updateCursorPos();
+  setSaveState('saved');
+
+  // Mark active file
+  document.querySelectorAll('.file-item').forEach(el => {
+    el.classList.toggle('active', el.querySelector('span:nth-child(2)')?.textContent === filename);
+  });
+}
+
+async function saveCurrentFile() {
+  if (!currentProject) return;
+  const content = document.getElementById('code').value;
+  await fetch(`${API}/api/files/${currentProject}/${currentFile}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content })
+  });
+  setSaveState('saved');
+  updateOutline();
+}
+
+async function deleteFile(e, filename) {
+  e.stopPropagation();
+  if (!confirm(`Delete ${filename}?`)) return;
+  await fetch(`${API}/api/files/${currentProject}/${filename}`, { method: 'DELETE' });
+  if (filename === currentFile) {
+    currentFile = 'main.tex';
+    await loadFile(currentFile).catch(() => {});
+  }
+  await loadFileList();
+}
+
+async function promptNewFile() {
+  const name = prompt('New file name (e.g. chapter1.tex):');
+  if (!name) return;
+  await fetch(`${API}/api/files/${currentProject}/${name}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: '' })
+  });
+  await loadFileList();
+  await loadFile(name);
+}
+
+function triggerUpload() { document.getElementById('uploadInput').click(); }
+
+async function uploadFiles(files) {
+  if (!files.length) return;
+  const fd = new FormData();
+  for (const f of files) fd.append('files', f);
+  await fetch(`${API}/api/files/${currentProject}/upload`, { method: 'POST', body: fd });
+  await loadFileList();
+  document.getElementById('uploadInput').value = '';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Compile
+// ─────────────────────────────────────────────────────────────────────────────
+async function compile() {
+  if (isCompiling || !currentProject) return;
+
+  // Save first
+  await saveCurrentFile();
+
+  isCompiling = true;
+  const btn = document.getElementById('recompileBtn');
+  btn.disabled = true;
+  btn.textContent = 'Compiling…';
+  setConsoleStatus('compiling', 'Compiling…');
+  logToConsole('info', `▶ Compiling ${currentFile}…`);
+
+  try {
+    await fetch(`${API}/api/compile/${currentProject}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mainFile: currentFile })
+    });
+    // Results arrive over WebSocket
+  } catch (err) {
+    logToConsole('error', `Failed to start compile: ${err.message}`);
+    compileDone(false);
+  }
+}
+
+function compileDone(success, pdfUrl) {
+  isCompiling = false;
+  const btn = document.getElementById('recompileBtn');
+  btn.disabled = false;
+  btn.textContent = 'Recompile';
+
+  if (success && pdfUrl) {
+    currentPdfUrl = pdfUrl;
+    showPdf(pdfUrl);
+    setConsoleStatus('success', '✅ Success');
+  } else {
+    setConsoleStatus('error', '❌ Errors');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PDF Preview
+// ─────────────────────────────────────────────────────────────────────────────
+function showPdf(url) {
+  const frame = document.getElementById('pdfFrame');
+  const placeholder = document.getElementById('pdfPlaceholder');
+  frame.src = url;
+  frame.style.cssText = `width:100%;height:100%;border:none;box-shadow:0 4px 24px rgba(0,0,0,.3);transform:scale(${pdfZoom/100});transform-origin:top center;`;
+  frame.classList.remove('hidden');
+  placeholder.style.display = 'none';
+}
+
+function zoomPdf(delta) {
+  pdfZoom = Math.min(200, Math.max(40, pdfZoom + delta));
+  document.getElementById('zoomLabel').textContent = `${pdfZoom}%`;
+  if (currentPdfUrl) showPdf(currentPdfUrl);
+}
+
+function openPdfTab() {
+  if (currentPdfUrl) window.open(currentPdfUrl, '_blank');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Downloads
+// ─────────────────────────────────────────────────────────────────────────────
+function downloadPdf() { window.open(`${API}/api/export/${currentProject}/pdf`); }
+function downloadTex()  { window.open(`${API}/api/export/${currentProject}/tex`); }
+function downloadZip()  { window.open(`${API}/api/export/${currentProject}/zip`); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WebSocket
+// ─────────────────────────────────────────────────────────────────────────────
+function connectWS() {
+  ws = new WebSocket(WS_URL);
+  const dot    = document.getElementById('wsDot');
+  const status = document.getElementById('wsStatus');
+
+  ws.onopen = () => {
+    dot.className   = 'st-dot';
+    status.textContent = 'Connected';
+    if (currentProject) subscribeWS(currentProject);
+  };
+
+  ws.onclose = () => {
+    dot.className      = 'st-dot error';
+    status.textContent = 'Disconnected';
+    setTimeout(connectWS, 3000); // auto-reconnect
+  };
+
+  ws.onerror = () => {
+    dot.className      = 'st-dot connecting';
+    status.textContent = 'WS Error';
+  };
+
+  ws.onmessage = ({ data }) => {
+  const msg = JSON.parse(data);
+
+  // ✅ NEW: handle live file updates
+  if (msg.type === "file_update") {
+    if (msg.filename === currentFile) {
+      document.getElementById("code").value = msg.content;
+      onEditorInput();
+    }
+  }
+
+  // Existing logic
+  else if (msg.type === 'log') {
+    logToConsole(msg.channel, msg.data);
+  } 
+  else if (msg.type === 'compile_done') {
+    compileDone(msg.success, msg.pdfUrl);
+    if (msg.errors && msg.errors.length) {
+      msg.errors.forEach(e => 
+        logToConsole('error', `${e.file}:${e.line}: ${e.message}`)
+      );
+    }
+  }
+};
+  dot.className      = 'st-dot connecting';
+  status.textContent = 'Connecting…';
+}
+
+function subscribeWS(projectId) {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: 'subscribe', projectId }));
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Console
+// ─────────────────────────────────────────────────────────────────────────────
+function logToConsole(channel, data) {
+  const body = document.getElementById('consoleBody');
+  const line = document.createElement('div');
+  line.className = `log-line ${channel}`;
+  line.textContent = data;
+  body.appendChild(line);
+  body.scrollTop = body.scrollHeight;
+}
+
+function clearConsole() {
+  document.getElementById('consoleBody').innerHTML = '';
+}
+
+function setConsoleStatus(cls, text) {
+  const el = document.getElementById('consoleStatus');
+  el.className = `console-status ${cls}`;
+  el.textContent = text;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Editor
+// ─────────────────────────────────────────────────────────────────────────────
+function onEditorInput() {
+  setSaveState('unsaved');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveCurrentFile, 1500); // auto-save after 1.5s idle
+  renderHighlight();
+  renderLineNumbers();
+  updateOutline();
+}
+
+function setSaveState(state) {
+  const el = document.getElementById('saveIndicator');
+  el.textContent = state === 'saved' ? '✓ saved' : '● unsaved';
+  el.className   = `save-indicator ${state}`;
+}
+
+function syncScroll() {
+  const ta = document.getElementById('code');
+  document.getElementById('highlightLayer').scrollTop = ta.scrollTop;
+  document.getElementById('highlightLayer').scrollLeft = ta.scrollLeft;
+  document.getElementById('lineNumbers').scrollTop = ta.scrollTop;
+}
+
+function updateCursorPos() {
+  const ta    = document.getElementById('code');
+  const text  = ta.value.substring(0, ta.selectionStart);
+  const lines = text.split('\n');
+  const ln    = lines.length;
+  const col   = lines[lines.length - 1].length + 1;
+  document.getElementById('cursorPos').textContent = `Ln ${ln}, Col ${col}`;
+}
+
+function renderLineNumbers() {
+  const ta    = document.getElementById('code');
+  const count = ta.value.split('\n').length;
+  document.getElementById('lineNumbers').textContent = Array.from({length: count}, (_,i) => i+1).join('\n');
+}
+
+// Simple LaTeX syntax highlighter
+function renderHighlight() {
+  const ta   = document.getElementById('code');
+  const hl   = document.getElementById('highlightLayer');
+  const text = ta.value;
+
+  // Escape HTML
+  let html = text
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+
+  // Apply syntax colors (order matters)
+  html = html
+    // Comments: % to end of line
+    .replace(/(%.*)$/gm, '<span class="s-cmt">$1</span>')
+    // Commands: \commandname
+    .replace(/(\\[a-zA-Z]+\*?)/g, '<span class="s-cmd">$1</span>')
+    // Environments in {}: \begin{env} \end{env}
+    .replace(/(<span class="s-cmd">\\(?:begin|end)<\/span>)\{([^}]*)\}/g,
+      '$1<span style="color:var(--text-dim)">{</span><span class="s-kw">$2</span><span style="color:var(--text-dim)">}</span>')
+    // Curly brace args
+    .replace(/\{([^{}]*)\}/g, '<span style="color:var(--text-dim)">{</span><span class="s-arg">$1</span><span style="color:var(--text-dim)">}</span>');
+
+  hl.innerHTML = html;
+}
+
+// Keyboard shortcuts
+function onKeyDown(e) {
+  // Tab → 2 spaces
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    insertAtCursor('  ');
+  }
+  // Ctrl+S / Cmd+S → save
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    clearTimeout(saveTimer);
+    saveCurrentFile();
+  }
+  // Ctrl+Enter → compile
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    compile();
+  }
+}
+
+function insertAtCursor(text) {
+  const ta    = document.getElementById('code');
+  const start = ta.selectionStart;
+  const end   = ta.selectionEnd;
+  ta.value    = ta.value.slice(0, start) + text + ta.value.slice(end);
+  ta.selectionStart = ta.selectionEnd = start + text.length;
+  onEditorInput();
+}
+
+function wrapSelection(before, after) {
+  const ta    = document.getElementById('code');
+  const start = ta.selectionStart;
+  const end   = ta.selectionEnd;
+  const sel   = ta.value.slice(start, end);
+  ta.value    = ta.value.slice(0, start) + before + sel + after + ta.value.slice(end);
+  ta.selectionStart = start + before.length;
+  ta.selectionEnd   = start + before.length + sel.length;
+  ta.focus();
+  onEditorInput();
+}
+
+function toggleComment() {
+  const ta    = document.getElementById('code');
+  const start = ta.selectionStart;
+  const lines = ta.value.split('\n');
+  let pos = 0, startLine = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (pos + lines[i].length >= start) { startLine = i; break; }
+    pos += lines[i].length + 1;
+  }
+  if (lines[startLine].startsWith('%')) lines[startLine] = lines[startLine].slice(1);
+  else lines[startLine] = '%' + lines[startLine];
+  ta.value = lines.join('\n');
+  onEditorInput();
+}
+
+function insertFormatting(sel) {
+  const snippets = {
+    section:         '\\section{Title}',
+    subsection:      '\\subsection{Title}',
+    subsubsection:   '\\subsubsection{Title}',
+    emph:            '\\emph{text}',
+    textbf:          '\\textbf{text}',
+    textit:          '\\textit{text}',
+    begin_itemize:   '\\begin{itemize}\n  \\item First item\n  \\item Second item\n\\end{itemize}',
+    begin_enumerate: '\\begin{enumerate}\n  \\item First item\n  \\item Second item\n\\end{enumerate}',
+    figure:          '\\begin{figure}[h]\n  \\centering\n  \\includegraphics[width=0.8\\textwidth]{image}\n  \\caption{Caption}\n  \\label{fig:label}\n\\end{figure}',
+    equation:        '\\begin{equation}\n  E = mc^2\n\\end{equation}',
+    table:           '\\begin{table}[h]\n  \\centering\n  \\begin{tabular}{|c|c|c|}\n    \\hline\n    Col1 & Col2 & Col3 \\\\\\\\\n    \\hline\n    A & B & C \\\\\\\\\n    \\hline\n  \\end{tabular}\n  \\caption{Table caption}\n\\end{table}',
+  };
+  if (snippets[sel.value]) insertAtCursor(snippets[sel.value]);
+  sel.value = '';
+}
+
+function execCmd(cmd) {
+  document.getElementById('code').focus();
+  document.execCommand(cmd);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Outline — parse \section etc from current file
+// ─────────────────────────────────────────────────────────────────────────────
+function updateOutline() {
+  const text    = document.getElementById('code').value;
+  const matches = [...text.matchAll(/\\((?:sub)*section)\{([^}]+)\}/g)];
+  const list    = document.getElementById('outlineList');
+  list.innerHTML = '';
+  matches.forEach(m => {
+    const div = document.createElement('div');
+    const indent = m[1].split('sub').length - 1;
+    div.className = 'outline-item';
+    div.style.paddingLeft = `${20 + indent * 12}px`;
+    div.textContent = (indent === 0 ? '§ ' : indent === 1 ? '§§ ' : '§§§ ') + m[2];
+    div.onclick = () => scrollToText(m[0]);
+    list.appendChild(div);
+  });
+}
+
+function scrollToText(searchText) {
+  const ta  = document.getElementById('code');
+  const idx = ta.value.indexOf(searchText);
+  if (idx >= 0) {
+    ta.focus();
+    ta.selectionStart = idx;
+    ta.selectionEnd   = idx + searchText.length;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Project modals
+// ─────────────────────────────────────────────────────────────────────────────
+function openNewProjectModal() {
+  document.getElementById('newProjectModal').classList.remove('hidden');
+  document.getElementById('newProjectName').focus();
+}
+function closeNewProjectModal() {
+  document.getElementById('newProjectModal').classList.add('hidden');
+}
+async function createNewProject() {
+  const name = document.getElementById('newProjectName').value.trim() || 'Untitled';
+  closeNewProjectModal();
+  const res = await fetch(`${API}/api/projects`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+  const { project } = await res.json();
+  await loadProjects();
+  await switchProject(project.projectId);
+}
+
+function openRenameModal() {
+  document.getElementById('renameInput').value = document.getElementById('projectNameDisplay').textContent;
+  document.getElementById('renameModal').classList.remove('hidden');
+  document.getElementById('renameInput').focus();
+}
+async function renameProject() {
+  const name = document.getElementById('renameInput').value.trim();
+  if (!name) return;
+  document.getElementById('renameModal').classList.add('hidden');
+  await fetch(`${API}/api/projects/${currentProject}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+  document.getElementById('projectNameDisplay').textContent = name;
+  document.title = `${name} — LaTeX Editor`;
+  // Update select
+  const opt = document.querySelector(`#projectSelect option[value="${currentProject}"]`);
+  if (opt) opt.textContent = name;
+}
+
+// Modal keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeNewProjectModal();
+    document.getElementById('renameModal').classList.add('hidden');
+  }
+  if (e.key === 'Enter' && !document.getElementById('newProjectModal').classList.contains('hidden')) {
+    createNewProject();
+  }
+  if (e.key === 'Enter' && !document.getElementById('renameModal').classList.contains('hidden')) {
+    renameProject();
+  }
+});
+
+// Init render
+renderLineNumbers();
+renderHighlight();
+</script>
+</body>
+</html>
